@@ -1,0 +1,4 @@
+{"symbol": "XAGUSD", "side": "SELL", "lots": 0.01, "price": 43.727, "sl": 43.98656610929977, "tp": 43.267867781400454, "strategies": "carry_macro,", "order_id": "b29d223fa3ee", "proposal_id": "cf26ff0023b0", "notes": "entry", "_ts": "2026-11-27T20:11:12Z", "_event": "fill"}
+{"symbol": "XAGUSD", "pnl": 0.0, "strategies": "carry_macro", "confidence": "", "notes": "R=0.00 ticket=1001", "balance": 10000.0, "equity": 10000.0, "_ts": "2026-11-27T20:20:29Z", "_event": "close"}
+{"symbol": "XAGUSD", "side": "SELL", "lots": 0.01, "price": 43.727, "sl": 43.98656610929977, "tp": 43.267867781400454, "strategies": "carry_macro,", "order_id": "880a1227f24f", "proposal_id": "054664cc7015", "notes": "entry", "_ts": "2026-11-27T20:20:29Z", "_event": "fill"}
+{"symbol": "XAGUSD", "pnl": -2.3, "strategies": "carry_macro", "confidence": "", "notes": "R=-0.18 ticket=1001", "balance": 10000.356339110001, "equity": 9999.056339110002, "_ts": "2026-11-27T21:00:14Z", "_event": "close"}
