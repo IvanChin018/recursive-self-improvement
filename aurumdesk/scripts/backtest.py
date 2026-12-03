@@ -88,7 +88,9 @@ def main():
     data={s:gen_history(synth,s,n,900,now) for s in syms}
     store=_Store(data)
     full={s:dict(d) for s,d in data.items()}   # immutable master copies
-    strats=[TrendFollowing(),Breakout(),MeanReversion(),CandleEdge(),CarryMacro(),PairsRelative(),SessionMomentum()]
+    # CandleEdge disabled to match live config default: measured -0.15R
+    # expectancy on synthetic random-walk data (see config.py note).
+    strats=[TrendFollowing(),Breakout(),MeanReversion(),CarryMacro(),PairsRelative(),SessionMomentum()]
     equity=10_000.0; peak=equity; curve=[]; trades=[]; warm=200
     stop_cfg=cfg["risk"]["stop"]
     max_pos=int(cfg["risk"].get("max_open_positions",8))

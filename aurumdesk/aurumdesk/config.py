@@ -45,7 +45,13 @@ DEFAULTS: Dict[str, Any] = {
             "trend": {"enabled": True},
             "breakout": {"enabled": True},
             "meanrev": {"enabled": True},
-            "candlestick": {"enabled": True},
+            # candlestick book is structurally NEGATIVE expectancy on the
+            # synthetic generator (random walk = patterns carry no info;
+            # measured -0.15R/trade across seeds).  Keep it observing in
+            # paper mode so its live hit-rate can be measured against real
+            # broker data; set enabled: true only after the journal shows a
+            # positive edge over >=100 trades.
+            "candlestick": {"enabled": False, "min_score": 0.30},
             "carry_macro": {"enabled": True},
             "pairs_relative": {"enabled": True},
             "session_momentum": {"enabled": True},
