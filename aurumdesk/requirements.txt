@@ -3,4 +3,5 @@ pandas>=2.0
 scikit-learn>=1.3
 PyYAML>=6.0
 requests>=2.31
-MetaTrader5>=5.0.45 ; sys_platform == 'win32'
+# NOTE: MetaTrader5 wheel only supports Python <=3.13. Use Python 3.12 to get it.
+MetaTrader5>=5.0.45 ; sys_platform == 'win32' and python_version < '3.14'

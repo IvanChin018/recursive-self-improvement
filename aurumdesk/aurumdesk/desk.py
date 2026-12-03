@@ -85,6 +85,10 @@ class Desk:
         self.compliance = ComplianceAgent(self.bus, self.cfg, log_dir)
         self.overseer = OverseerAgent(self.bus, self.cfg, log_dir)
 
+        # ---- live web dashboard (optional) ---- #
+        self.httpd = None
+        self._httpd_stopped = False
+
         # proposals queue: strategy -> risk consumes via blackboard
         def _queue_proposals(topic, payload):
             cur = self.bus.get("pending.proposals", [], allow_stale=True)
@@ -101,7 +105,7 @@ class Desk:
             a._born_t = time.time()
 
     # ---------------- lifecycle ---------------- #
-    def setup(self) -> None:
+    def setup(self, dashboard: Optional[str] = None) -> None:
         self.log.info("AurumDesk starting | mode=%s backend=%s symbols=%s",
                       self.cfg.get("mode"), self.gateway.backend, self.cfg["symbols"])
         for a in self.pipeline:
@@ -111,6 +115,31 @@ class Desk:
                 self.log.exception("setup failed for %s: %s", a.name, exc)
                 self.bus.publish("alert", {"level": "critical", "agent": a.name,
                                            "msg": f"setup failed: {exc}"})
+        if dashboard is None:      # None -> consult config; "" or False -> off
+            dash_cfg = self.cfg.get("dashboard", {})
+            if dash_cfg.get("enabled", True):
+                dashboard = f"{dash_cfg.get('host', '127.0.0.1')}:" \
+                            f"{dash_cfg.get('port', 8765)}"
+        if dashboard:
+            self.start_dashboard(dashboard)
+
+    def start_dashboard(self, addr: str) -> None:
+        """addr like '127.0.0.1:8765' or ':8765' or '8765'."""
+        try:
+            from .web.server import start_server
+            host, _, port_s = addr.rpartition(":")
+            host = host or "127.0.0.1"
+            port = int(port_s or "8765")
+            self.httpd = start_server(self, host=host, port=port)
+            shown = "localhost" if host in ("127.0.0.1", "0.0.0.0") else host
+            self.log.info("DASHBOARD live at http://%s:%d", shown, port)
+            print(f"\n  +----------------------------------------------+\n"
+                  f"  |  AurumDesk dashboard:  http://{shown}:{port}    |\n"
+                  f"  +----------------------------------------------+\n", flush=True)
+        except OSError as exc:
+            self.log.warning("dashboard could not bind %s: %s", addr, exc)
+        except Exception as exc:
+            self.log.exception("dashboard failed to start: %s", exc)
 
     def cycle(self) -> None:
         # 1-6 analysis
@@ -149,8 +178,8 @@ class Desk:
         self.gateway.save_state()
         self.strategy.save()
 
-    def run_forever(self) -> None:
-        self.setup()
+    def run_forever(self, dashboard: Optional[str] = None) -> None:
+        self.setup(dashboard=dashboard)
         poll = float(self.cfg.get("poll_seconds", 20))
 
         def _sigint(*_):
@@ -179,6 +208,14 @@ class Desk:
         self.shutdown()
 
     def shutdown(self) -> None:
+        if self.httpd is not None and not self._httpd_stopped:
+            try:
+                self.httpd.shutting_down = True          # type: ignore
+                threading.Thread(target=self.httpd.shutdown,
+                                 daemon=True).start()
+                self._httpd_stopped = True
+            except Exception:
+                pass
         self.overseer.shutdown()
         try:
             self.market.mt5.shutdown()

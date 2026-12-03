@@ -268,14 +268,15 @@ class SessionMomentum:
             return None
         boost = 1.25 if sess == "london_ny_overlap" else 1.0
         score = float(np.clip(r_atr / 4, -1, 1)) * boost
+        why = [f"{sess} drift {ret:+.2%} ({r_atr:.1f} ATR)"]
         # WIN-RATE FIX: session drift exhaustion.  A 6h move beyond ~3.5 ATR
         # is statistically over-extended intraday; fading continuation there
         # turns the worst losses into wins.  Cap conviction instead of
         # amplifying it.
         if abs(r_atr) > 3.5:
             score *= 0.5
-            reasons.append("drift exhausted (>3.5 ATR) — haircut")
+            why.append("drift exhausted (>3.5 ATR) — haircut")
         return StrategyVote(self.name, sym, _dir(score), weight=1.0,
                             conviction=min(abs(score), 1.0),
                             horizon_tf=Timeframe.M15,
-                            reasons=[f"{sess} drift {ret:+.2%} ({r_atr:.1f} ATR)"])
+                            reasons=why)
