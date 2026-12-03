@@ -32,3 +32,8 @@ risk:
   weekly_drawdown_halt_pct: 6.0
   max_open_positions: 6          # fewer, better trades (win-rate first)
   max_exposure_pct_equity: 30.0
+
+dashboard:
+  enabled: true            # live web UI at http://localhost:8765 while desk runs
+  host: 127.0.0.1          # set 0.0.0.0 to view from your phone/other PC on LAN
+  port: 8765

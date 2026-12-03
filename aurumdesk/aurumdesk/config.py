@@ -108,6 +108,12 @@ DEFAULTS: Dict[str, Any] = {
         "log_dir": "logs",
         "state_dir": "state",
     },
+
+    "dashboard": {
+        "enabled": True,                  # live web UI while the desk runs
+        "host": "127.0.0.1",              # 0.0.0.0 to view from other devices
+        "port": 8765,
+    },
 }
 
 
