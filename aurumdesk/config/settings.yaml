@@ -30,5 +30,5 @@ risk:
   risk_per_trade_pct: 0.75
   daily_loss_limit_pct: 3.0
   weekly_drawdown_halt_pct: 6.0
-  max_open_positions: 8
+  max_open_positions: 6          # fewer, better trades (win-rate first)
   max_exposure_pct_equity: 30.0

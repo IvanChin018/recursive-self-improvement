@@ -81,10 +81,9 @@ class CandlePatternAgent(Agent):
 
         # ---- context: where are we? ----
         e50 = ind.ema(c, 50)
-        hh, ll = ind.donchian(h, l, 20)
+        hh, ll = ind.donchian(h[:-1], l[:-1], 20)   # exclude forming bar
         near_high = not np.isnan(hh[i]) and c[i] > hh[i] - 0.5 * atr[i]
         near_low = not np.isnan(ll[i]) and c[i] < ll[i] + 0.5 * atr[i]
-        above_ema = c[i] > e50[i] if not np.isnan(e50[i]) else None
 
         patterns = [
             self._pin_bar(o, h, l, c, i, atr),
@@ -95,21 +94,42 @@ class CandlePatternAgent(Agent):
             self._liquidity_sweep(h, l, c, i, atr),
             self._doji_extreme(o, h, l, c, i, atr, near_high, near_low),
         ]
-        for p_score, p_name in patterns:
-            if abs(p_score) >= 0.05:
-                score += p_score
-                reasons.append(f"{tf.value}:{p_name}")
+        # WIN-RATE FIX: a pattern needs CORROBORATION.  One lone weak
+        # pattern (e.g. inside-bar coil at 0.20) used to clear the 0.18
+        # gate and trade on noise.  Require either one strong pattern
+        # (>=0.34) or two independent agreeing patterns.
+        strong = [p for p in patterns if abs(p[0]) >= 0.34]
+        hits = [p for p in patterns if abs(p[0]) >= 0.05]
+        agree_pos = sum(1 for p in hits if p[0] > 0)
+        agree_neg = sum(1 for p in hits if p[0] < 0)
+        if len(strong) == 0:
+            if max(agree_pos, agree_neg) < 2:
+                return None
+            sign = 1 if agree_pos > agree_neg else -1
+            for p_score, p_name in hits:
+                if (p_score > 0) == (sign > 0):
+                    score += p_score
+                    reasons.append(f"{tf.value}:{p_name}")
+        else:
+            for p_score, p_name in patterns:
+                if abs(p_score) >= 0.05:
+                    score += p_score
+                    reasons.append(f"{tf.value}:{p_name}")
 
-        # position context boosts
+        # position context — WIN-RATE FIX: candle patterns are reversal
+        # tools.  A bullish engulfing in the middle of a downtrend, or a
+        # bull pattern printed right at range highs, is chasing and loses.
+        # Require location agreement; fade counter-context patterns instead
+        # of boosting them.
         if score != 0.0:
-            if score > 0 and near_high:
-                score *= 1.15; reasons.append("at range high (continuation)")
-            if score < 0 and near_low:
-                score *= 1.15; reasons.append("at range low (continuation)")
             if score > 0 and near_low:
-                score *= 1.25; reasons.append("rejection at lows (reversal)")
-            if score < 0 and near_high:
-                score *= 1.25; reasons.append("rejection at highs (reversal)")
+                score *= 1.30; reasons.append("bull pattern at range low (reversal)")
+            elif score < 0 and near_high:
+                score *= 1.30; reasons.append("bear pattern at range high (reversal)")
+            elif score > 0 and near_high:
+                score *= 0.45; reasons.append("bull pattern stretched at highs (fade haircut)")
+            elif score < 0 and near_low:
+                score *= 0.45; reasons.append("bear pattern stretched at lows (fade haircut)")
             # volume confirmation (tick volume proxy)
             vm = np.mean(v[max(i - 20, 0):i]) if i > 5 else 0
             if vm > 0 and v[i] > 1.3 * vm:

@@ -81,6 +81,7 @@ class Breakout:
         du, dd = ind.donchian(h[:-1], l[:-1], 20)     # exclude forming bar
         atr_ = ind.atr(h, l, c, 14)
         _, _, _, bbw = ind.bbands(c, 20, 2.0)
+        e50 = ind.ema(c, 50)
         if np.isnan(du[-1]) or np.isnan(atr_[-1]):
             return None
         squeeze_rank = float(np.nanmean(bbw[-80:] < bbw[-2])) if len(bbw) > 80 else 0.5
@@ -88,10 +89,13 @@ class Breakout:
         dn_move = (dd[-1] - l[-1]) / max(atr_[-1], 1e-9)
         score = 0.0
         reasons = []
-        if up_move > 0.15 and c[-1] > du[-1]:
+        # WIN-RATE FIX: raw high/low touches are noise.  Demand a real
+        # CLEARANCE margin beyond the level and a CLOSE on the right side
+        # of the EMA50 so we don't buy wick-pokes into supply.
+        if up_move > 0.30 and c[-1] > du[-1] and c[-1] > e50[-1]:
             score = 0.55 + 0.25 * (1 - squeeze_rank)
             reasons.append(f"cleared 20-bar high by {up_move:.2f} ATR")
-        elif dn_move > 0.15 and c[-1] < dd[-1]:
+        elif dn_move > 0.30 and c[-1] < dd[-1] and c[-1] < e50[-1]:
             score = -(0.55 + 0.25 * (1 - squeeze_rank))
             reasons.append(f"broke 20-bar low by {dn_move:.2f} ATR")
         else:
@@ -135,6 +139,10 @@ class MeanReversion:
             score = -(0.45 + 0.2 * (pb - 0.97) / 0.03)
             reasons.append(f"M5 upper-band tag, RSI {r[-1]:.0f}")
         if abs(z[-1]) > 2.4 and score == 0:
+            # WIN-RATE FIX: never fade a stretched z-score against a strong
+            # H1 trend — that's how mean-revert books blow up on trends.
+            if not (np.isnan(adx_h[-1]) or adx_h[-1] < 30):
+                return None
             score = -0.35 * math.copysign(1, z[-1])
             reasons.append(f"z-score stretch {z[-1]:+.1f}")
         if score == 0:
@@ -260,6 +268,13 @@ class SessionMomentum:
             return None
         boost = 1.25 if sess == "london_ny_overlap" else 1.0
         score = float(np.clip(r_atr / 4, -1, 1)) * boost
+        # WIN-RATE FIX: session drift exhaustion.  A 6h move beyond ~3.5 ATR
+        # is statistically over-extended intraday; fading continuation there
+        # turns the worst losses into wins.  Cap conviction instead of
+        # amplifying it.
+        if abs(r_atr) > 3.5:
+            score *= 0.5
+            reasons.append("drift exhausted (>3.5 ATR) — haircut")
         return StrategyVote(self.name, sym, _dir(score), weight=1.0,
                             conviction=min(abs(score), 1.0),
                             horizon_tf=Timeframe.M15,
