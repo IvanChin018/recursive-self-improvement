@@ -17,6 +17,7 @@ Exit plan per proposal (handed to risk/exec):
 from __future__ import annotations
 
 import json
+import math
 import os
 import time
 from collections import defaultdict, deque
@@ -114,7 +115,15 @@ class StrategyEnsembleAgent(Agent):
             return
         ewma_r = _ewma(hist, halflife=12)
         wr = sum(h > 0 for h in hist) / len(hist)
-        w = 0.5 + 1.8 * ewma_r + 0.8 * (wr - 0.5)
+        # WIN-RATE FIX: the old formula was almost purely P&L-driven and
+        # reacted slowly.  Blend in a t-like stability term (mean/std of R)
+        # so consistently mediocre books get demoted while a volatile but
+        # genuinely profitable book keeps its seat.
+        import statistics
+        mu = ewma_r
+        sd = statistics.pstdev(hist) or 1e-9
+        stab = max(-1.5, min(1.5, mu / sd * math.sqrt(len(hist))))
+        w = 0.5 + 1.5 * ewma_r + 0.6 * (wr - 0.5) + 0.25 * stab
         self.weights[name] = float(np.clip(w, 0.15, 2.2))
 
     # ---------------- tick ---------------- #
@@ -216,6 +225,13 @@ class StrategyEnsembleAgent(Agent):
             return None
         raw = abs(net) / total_w
         agree_bonus = min(0.25, 0.08 * (n_aligned - 1))
+        # WIN-RATE FIX: CONTEST gate.  When opposing books disagree loudly
+        # (the other side carries >35% of the aligned conviction mass), the
+        # signal is desk-level noise — stand aside instead of averaging two
+        # losing ideas into a "confident" compromise.
+        opposed = short_w if side == Side.BUY else long_w
+        if opposed > 0.35 * max(long_w, short_w):
+            return None
         # macro alignment multiplier
         macro = self.bus.get("macro.context")
         m_align = 1.0

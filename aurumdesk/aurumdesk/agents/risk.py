@@ -220,6 +220,12 @@ class RiskManagerAgent(Agent):
             return veto("reversal requires confidence >= 0.8")
         if len(poss) >= rc["max_open_positions"] and not prop.reduce_only:
             return veto("max open positions reached")
+        # WIN-RATE FIX: freshness gate — never fire the instant a bar closes;
+        # require the proposal to have survived a short deliberation window
+        # (kills reflexive same-bar chasing entries).
+        min_age = float(rc.get("min_proposal_age_sec", 0) or 0)
+        if min_age > 0 and time.time() - getattr(prop, "created_t", 0) < min_age:
+            return veto("proposal too fresh (anti-chop deliberation window)")
         notional = lots * spec.contract_size * prop.entry_ref * (vpu / max(spec.contract_size, 1e-9)) \
             if spec else lots * vpu * prop.entry_ref
         proj_exposure_pct = (snap.positions_value + notional) / max(snap.equity, 1e-9) * 100

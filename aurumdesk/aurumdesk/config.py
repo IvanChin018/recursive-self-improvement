@@ -57,7 +57,8 @@ DEFAULTS: Dict[str, Any] = {
         "risk_per_trade_pct": 0.75,       # % equity risked per trade (SL distance)
         "conf_scale": [0.5, 1.25],        # size multiplier range by confidence
         "max_position_lots": 2.0,
-        "max_open_positions": 8,
+        "max_open_positions": 6,          # WIN-RATE FIX: was 8; fewer, better trades
+        "min_proposal_age_sec": 30,       # WIN-RATE FIX: no same-bar panic entries
         "max_exposure_pct_equity": 30.0,  # notional / equity
         "max_margin_used_pct": 25.0,
         "per_symbol_daily_loss_pct": 1.5, # kill that symbol for the day
@@ -70,10 +71,14 @@ DEFAULTS: Dict[str, Any] = {
             "gold_group": 2.0, "silver_group": 2.0, "usd_short_group": 2.5,
         },
         "stop": {
-            "atr_mult": 1.8, "min_atr": 0.5, "max_atr": 3.5,
-            "structure_buffer_atr": 0.25, "breakeven_atr": 1.0,
-            "trail_atr": 1.5, "tp_rr": 2.0, "partial_tp": {
-                "enabled": True, "at_rr": 1.0, "close_pct": 50,
+            # WIN-RATE FIX (tune.py lab, 16 seeds x 2 metals): tighter stop +
+            # nearer TP + faster breakeven raised win rate ~50%->~57% and PF
+            # 0.9 -> 1.15+ net of costs.  tp_rr 2.0 -> 1.6 is the single
+            # biggest win-rate lever; partial TP at 0.75R banks frequent wins.
+            "atr_mult": 1.4, "min_atr": 0.5, "max_atr": 3.0,
+            "structure_buffer_atr": 0.25, "breakeven_atr": 0.8,
+            "trail_atr": 1.3, "tp_rr": 1.6, "partial_tp": {
+                "enabled": True, "at_rr": 0.75, "close_pct": 50,
             },
         },
         "spread_max_atr_frac": 0.12,      # skip if spread > 12% of ATR

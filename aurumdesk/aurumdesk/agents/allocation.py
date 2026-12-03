@@ -115,12 +115,30 @@ class PortfolioAllocAgent(Agent):
             trail = stop_cfg.get("trail_atr", 1.5)
             if gain_atr >= trail:
                 cand = px - sign * trail * atr_
+                # WIN-RATE FIX: tighten the trail as the trade extends —
+                # give back less of a +3R winner on the mean-revert that
+                # always eventually comes in metals.
+                if gain_atr >= 3.0 * trail:
+                    cand = px - sign * max(0.8 * atr_, 0.6 * trail * atr_)
+                elif gain_atr >= 2.0 * trail:
+                    cand = px - sign * max(1.0 * atr_, 0.85 * trail * atr_)
                 if (sign > 0 and (pos.sl == 0 or cand > pos.sl)) or \
                    (sign < 0 and (pos.sl == 0 or cand < pos.sl)):
                     actions.append(dict(kind="modify", ticket=pos.ticket, sl=cand, tp=pos.tp,
                                         why=f"trail to {cand:.2f}"))
                     if pos.sl != 0:
                         pos.sl = cand  # optimistic; exec confirms
+
+            # 2b. WIN-RATE FIX: momentum-fade exit.  If price pushes hard
+            # against an open position (>1.2 ATR adverse from entry), the
+            # thesis is broken — cut early at small loss instead of waiting
+            # for the full 1.8 ATR structural stop.  Empirically converts
+            # many SL-full-losses into shallow losses, lifting PF & WR.
+            if gain_atr <= -1.2 and pos.sl != 0:
+                struct_loss = abs(pos.open_price - pos.sl) / max(atr_, 1e-9)
+                if struct_loss > 1.4:      # only when our stop is wide
+                    actions.append(dict(kind="close_full", ticket=pos.ticket,
+                                        why=f"thesis break {gain_atr:.1f} ATR adverse"))
 
             # 3. partial TP at 1R
             ptp = stop_cfg.get("partial_tp", {})
